@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clash Royale Cycle Tracker</title>
+  <meta name="description" content="Track your 8-card Clash Royale cycle, next card in queue, and Evolution counters.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.royaleapi.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <defs>
+            <linearGradient id="brand-gold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffe27a"/>
+              <stop offset="1" stop-color="#f0a41c"/>
+            </linearGradient>
+          </defs>
+          <circle cx="24" cy="24" r="22" fill="url(#brand-gold)" stroke="#7a4a05" stroke-width="2"/>
+          <path d="M13.5 25.5a10.8 10.8 0 0 1 18.2-7.9" fill="none" stroke="#2a1a08" stroke-width="4.2" stroke-linecap="round"/>
+          <path d="M32.6 12.4l1.1 7.2-7.2.7" fill="none" stroke="#2a1a08" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M34.5 22.5a10.8 10.8 0 0 1-18.2 7.9" fill="none" stroke="#2a1a08" stroke-width="4.2" stroke-linecap="round"/>
+          <path d="M15.4 35.6l-1.1-7.2 7.2-.7" fill="none" stroke="#2a1a08" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="brand-text">
+          <h1>Cycle Tracker</h1>
+          <p>Clash Royale · hand, next card &amp; evolutions</p>
+        </div>
+      </div>
+      <div class="topbar-actions" id="topbar-actions"></div>
+    </header>
+
+    <main id="view" class="view"></main>
+
+    <footer class="foot">
+      <span><kbd>1</kbd>–<kbd>4</kbd> play hand card</span>
+      <span><kbd>Z</kbd> undo</span>
+      <span class="foot-note">Champions and Heroes cycle like any card. Evolutions reset after the evolved play. Card data: December 2026.</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="cards.js"></script>
+  <script src="tracker.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

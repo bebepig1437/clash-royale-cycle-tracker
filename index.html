@@ -44,8 +44,32 @@
       <span><kbd>H</kbd> Hero</span>
       <span><kbd>Enter</kbd> search</span>
       <span><kbd>Z</kbd> undo</span>
+      <span><kbd>?</kbd> help</span>
       <span class="foot-note">Champions and Heroes cycle like any card. Evolutions reset after the evolved play. Card data: December 2026.</span>
     </footer>
+  </div>
+
+  <div id="help" class="help-overlay" hidden>
+    <section class="help-panel panel" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="panel-head">
+        <h2 class="panel-title" id="help-title">Help</h2>
+        <button type="button" class="btn ghost" data-action="close-help">Close <kbd>Esc</kbd></button>
+      </div>
+      <p class="help-lead">Tap a card in the Card list, or type it in the search box and press Enter.</p>
+      <ul class="help-keys">
+        <li><span class="help-keys-k"><kbd>1</kbd>–<kbd>4</kbd></span><span>Play a hand card</span></li>
+        <li><span class="help-keys-k"><kbd>E</kbd></span><span>Mark the last card played as Evo</span></li>
+        <li><span class="help-keys-k"><kbd>H</kbd></span><span>Mark the last card played as Hero</span></li>
+        <li><span class="help-keys-k"><kbd>Enter</kbd></span><span>Go back to the search box after a pick</span></li>
+        <li><span class="help-keys-k"><kbd>Z</kbd></span><span>Undo the last play or form change</span></li>
+        <li><span class="help-keys-k"><kbd>?</kbd></span><span>Open or close this help</span></li>
+      </ul>
+      <div class="help-notes">
+        <p><b>Hand</b>The 4 cards your opponent holds now. Tap one or press 1–4 to play it.</p>
+        <p><b>Queue</b>The next 4 cards in the cycle, next card first. Played cards go to the back.</p>
+        <p><b>Forms</b>E and H work for 4 seconds after a play. The Evo and Hero buttons under learned cards work at any time. Right-click or press and hold a known card in the hand, queue, or Card list to turn its Evo form on or off.</p>
+      </div>
+    </section>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

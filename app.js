@@ -20,6 +20,7 @@
   const viewEl = document.getElementById("view");
   const topbarActionsEl = document.getElementById("topbar-actions");
   const toastEl = document.getElementById("toast");
+  const helpEl = document.getElementById("help");
 
   let session;
   let pickerQuery = "";
@@ -109,6 +110,19 @@
     if (grid) grid.scrollTop = 0;
   }
 
+  function openHelp() {
+    if (!helpEl || !helpEl.hidden) return;
+    helpEl.hidden = false;
+    const closeBtn = helpEl.querySelector('[data-action="close-help"]');
+    if (closeBtn instanceof HTMLElement) closeBtn.focus({ preventScroll: true });
+  }
+
+  function closeHelp() {
+    if (!helpEl || helpEl.hidden) return;
+    helpEl.hidden = true;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+
   function initialsOf(name) {
     return name
       .replace(/[^A-Za-z. ]/g, "")
@@ -191,7 +205,7 @@
       const entry = session.deck.find((item) => item.key === key);
       const ready = entry.form === "evo" && isEvolutionReady(state, entry);
       const label = `Play ${entry.name}, ${entry.cost} elixir, hand slot ${index + 1}${ready ? ", evolution ready" : ""}`;
-      return `<button type="button" class="${tileClass(entry, ready, "hand-tile", index === enteringSlot ? "rotate-in" : "")}" data-action="play-hand" data-index="${index}" aria-label="${esc(label)}">
+      return `<button type="button" class="${tileClass(entry, ready, "hand-tile", index === enteringSlot ? "rotate-in" : "")}" data-action="play-hand" data-index="${index}" data-key="${entry.key}" aria-label="${esc(label)}">
           ${faceHTML(entry, { hero: entry.form === "hero", evolved: ready, extra: `${evoBadge(entry, state)}<span class="keycap" aria-hidden="true">${index + 1}</span>` })}
         </button>`;
     }).join("");
@@ -216,7 +230,7 @@
       if (isNext) tag = `<span class="q-tag">Next</span>`;
       else if (!opening) tag = `<span class="q-tag subtle">${index === 1 ? "2nd" : index === 2 ? "3rd" : "4th"}</span>`;
       const label = `${entry.name}, ${entry.cost} elixir${isNext ? ", next card" : ""}, queue slot ${index + 1}`;
-      return `<div class="${tileClass(entry, ready, "queue-tile", isNext ? "is-next" : "", key === enteringKey ? "rotate-in" : "")}" aria-label="${esc(label)}">
+      return `<div class="${tileClass(entry, ready, "queue-tile", isNext ? "is-next" : "", key === enteringKey ? "rotate-in" : "")}" data-key="${key}" aria-label="${esc(label)}">
           ${faceHTML(entry, { hero: entry.form === "hero", evolved: ready, extra: `${evoBadge(entry, state)}${tag}` })}
         </div>`;
     }).join("");
@@ -345,7 +359,7 @@
       const extra = `${marks ? `<span class="pick-marks">${marks}</span>` : ""}${entry && !inQueue ? `<span class="pick-check" aria-hidden="true">✓</span>` : ""}`;
       const stateText = inQueue ? ", in the cycle queue" : entry ? ", in the tracked deck" : locked ? ", the tracked deck is full" : "";
       const label = `${card.name}, ${card.cost} elixir, ${card.rarity}${card.evoCycles ? ", has an Evolution" : ""}${card.hasHero ? ", has a Hero form" : ""}${stateText}${top ? ", top match, press Enter to play" : ""}`;
-      const tile = `<button type="button" class="${tileClass(card, false, "picker-tile", entry ? "in-deck" : "", top ? "top-pick" : "")}" data-action="pick-card" data-key="${card.key}"${locked ? " disabled" : ""} aria-label="${esc(label)}">
+      const tile = `<button type="button" class="${tileClass(card, false, "picker-tile", entry ? "in-deck" : "", top ? "top-pick" : "")}" data-action="pick-card" data-key="${card.key}"${locked ? ` aria-disabled="true"` : ""} aria-label="${esc(label)}">
           ${faceHTML(card, { extra })}
         </button>`;
       return `<div class="slot">${tile}${entry ? formTagsHTML(entry, card) : ""}</div>`;
@@ -358,7 +372,8 @@
     if (canUndo === undoShown) return;
     undoShown = canUndo;
     topbarActionsEl.innerHTML = `<button type="button" class="btn ghost" data-action="undo"${canUndo ? "" : " disabled"}>Undo <kbd>Z</kbd></button>
-        <button type="button" class="btn ghost gold" data-action="new-opponent">New opponent</button>`;
+        <button type="button" class="btn ghost gold" data-action="new-opponent">New opponent</button>
+        <button type="button" class="btn ghost" data-action="open-help" aria-label="Help" title="Help">?</button>`;
   }
 
   function render() {
@@ -393,6 +408,16 @@
     session = setCardForm(session, makeDeckEntry(base, entry.form === form ? "base" : form));
     writeStorage();
     render();
+  }
+
+  function toggleEvoForm(key) {
+    const base = CATALOG.get(key);
+    if (!base) return;
+    if (!base.evoCycles) {
+      showToast(`${base.name} has no Evolution.`);
+      return;
+    }
+    toggleForm(key, "evo");
   }
 
   function armFormWindow(key) {
@@ -444,6 +469,22 @@
     focusSearch();
   }
 
+  function pickCard(key) {
+    const base = CATALOG.get(key);
+    if (!base) return;
+    const known = session.deck.some((item) => item.key === key);
+    if (session.state.queue.includes(key)) {
+      showToast("That card is already in the cycle queue.");
+      return;
+    }
+    if (!known && session.deck.length >= MAX_DECK) {
+      showToast("The tracked deck already has 8 cards.");
+      return;
+    }
+    clearSearch();
+    playKey(key);
+  }
+
   function quickAdd() {
     if (!pickerQuery.trim()) return;
     const cards = filteredCards();
@@ -453,8 +494,7 @@
     }
     const pick = cards.find(canPlayCard);
     if (!pick) {
-      const allQueued = cards.every((card) => session.state.queue.includes(card.key));
-      showToast(allQueued ? "That card is already in the cycle queue." : "The tracked deck already has 8 cards.");
+      pickCard(cards[0].key);
       return;
     }
     clearSearch();
@@ -466,14 +506,13 @@
     if (!target) return;
     const action = target.dataset.action;
     if (action === "play-hand") playHand(Number(target.dataset.index));
-    else if (action === "pick-card") {
-      clearSearch();
-      playKey(target.dataset.key);
-    }
+    else if (action === "pick-card") pickCard(target.dataset.key);
     else if (action === "toggle-evo") toggleForm(target.dataset.key, "evo");
     else if (action === "toggle-hero") toggleForm(target.dataset.key, "hero");
     else if (action === "undo") doUndo();
     else if (action === "new-opponent") doNewOpponent();
+    else if (action === "open-help") openHelp();
+    else if (action === "close-help") closeHelp();
     else if (action === "set-filter") {
       pickerFilter = target.dataset.filter;
       renderFilters();
@@ -481,6 +520,21 @@
       resetPickerScroll();
       focusSearch();
     }
+  });
+
+  if (helpEl) {
+    helpEl.addEventListener("click", (event) => {
+      if (event.target === helpEl) closeHelp();
+    });
+  }
+
+  document.addEventListener("contextmenu", (event) => {
+    const tile = event.target instanceof Element ? event.target.closest(".tile[data-key]") : null;
+    if (!tile) return;
+    const key = tile.dataset.key;
+    if (!session.deck.some((entry) => entry.key === key)) return;
+    event.preventDefault();
+    toggleEvoForm(key);
   });
 
   document.addEventListener("input", (event) => {
@@ -503,6 +557,13 @@
   }, true);
 
   document.addEventListener("keydown", (event) => {
+    if (helpEl && !helpEl.hidden) {
+      if (event.key === "Escape" || event.key === "?") {
+        event.preventDefault();
+        closeHelp();
+      }
+      return;
+    }
     const target = event.target;
     if (target instanceof HTMLInputElement && target.id === "card-search" && !event.isComposing) {
       if (event.key === "Enter") {
@@ -528,6 +589,11 @@
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+    if (key === "?") {
+      event.preventDefault();
+      openHelp();
+      return;
+    }
     if (key >= "1" && key <= "4") {
       if (session.state.phase === "main") {
         event.preventDefault();

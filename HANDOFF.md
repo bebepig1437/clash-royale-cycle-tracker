@@ -12,14 +12,14 @@ A static web app that tracks an opponent's 8-card Clash Royale cycle while you p
 
 ## Recent commits
 
+- `37ceaea` docs(tracker): document the help panel and right-click Evo toggle
+- `6b93a2e` feat(tracker): add help panel and right-click Evo toggle
+- `17cee22` docs(tracker): list the latest commits in handoff
 - `9268687` docs(tracker): document E, H, and Enter shortcuts in handoff
 - `13da77c` refactor(tracker): remove the new match button
 - `0142ebf` feat(tracker): use E for Evo, H for Hero, and Enter for search
 - `77515a3` feat(tracker): clear search after a pick and cycle forms with E
 - `884646d` docs(tracker): add recent commits to handoff
-- `3b0f17f` docs(tracker): add handoff notes for the cycle tracker
-- `dc18195` fix(tracker): enlarge tap area on evo and hero toggles
-- `d759ce3` feat(tracker): learn the opponent deck as cards are played
 
 ## How to use it
 
@@ -28,8 +28,8 @@ The tracker starts empty and learns the opponent's deck as cards are played.
 1. Tap a card in the Card list, or type in the search box and press Enter, to play it. Unknown cards are added to the tracked deck.
 2. The first 4 plays are the opening hand (4 different cards). After that the Hand shows 4 slots, and known cards move from the queue front into the hand as cards are played.
 3. Hand cards can be played with keys `1`-`4` or by clicking them. Known cards in the Card list can also be tapped to play them again.
-4. Learned cards in the Card list show `Evo` and `Hero` buttons. They set the card form. Marking Evo mid-match charges it from the plays so far. Right after a play, pressing `E` within 4 seconds toggles Evo on that card, and `H` toggles Hero.
-5. Selecting a card clears and blurs the search box. Press `Enter` to go back to the search box. `Z` or Ctrl/Cmd+Z undoes the last play or form change. `Esc` clears the search.
+4. Learned cards in the Card list show `Evo` and `Hero` buttons. They set the card form. Marking Evo mid-match charges it from the plays so far. Right after a play, pressing `E` within 4 seconds toggles Evo on that card, and `H` toggles Hero. Right-click (or press and hold on touch screens) a known card tile in the hand, queue, or Card list to toggle its Evo form at any time. This does not apply to the `Evo` and `Hero` buttons.
+5. Selecting a card clears and blurs the search box. Press `Enter` to go back to the search box. `Z` or Ctrl/Cmd+Z undoes the last play or form change. `Esc` clears the search. `?` opens the help panel with the shortcuts and the hand, queue, and form rules; `Esc` or `?` closes it.
 6. Top bar: `Undo` and `New opponent` (clears the deck and the match).
 7. Progress is saved in `localStorage` under `cr-cycle-tracker-v1`.
 

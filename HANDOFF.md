@@ -1,0 +1,67 @@
+# Handoff: Clash Royale Cycle Tracker
+
+Last updated: December 29, 2026
+
+## What this is
+
+A static web app that tracks an opponent's 8-card Clash Royale cycle while you play: their hand, the next card in the queue, Evolution charge, and Hero forms. There is no build step and no framework. Open `index.html` and it runs.
+
+- Live site: https://clash-royale-cycle-tracker.vercel.app
+- Repo: https://github.com/bebepig1437/clash-royale-cycle-tracker
+- Vercel project `clash-royale-cycle-tracker` deploys `main` on every push.
+
+## Recent commits
+
+- `3b0f17f` docs(tracker): add handoff notes for the cycle tracker
+- `dc18195` fix(tracker): enlarge tap area on evo and hero toggles
+- `d759ce3` feat(tracker): learn the opponent deck as cards are played
+
+## How to use it
+
+The tracker starts empty and learns the opponent's deck as cards are played.
+
+1. Tap a card in the Card list, or type in the search box and press Enter, to play it. Unknown cards are added to the tracked deck.
+2. The first 4 plays are the opening hand (4 different cards). After that the Hand shows 4 slots, and known cards move from the queue front into the hand as cards are played.
+3. Hand cards can be played with keys `1`-`4` or by clicking them. Known cards in the Card list can also be tapped to play them again.
+4. Learned cards in the Card list show `Evo` and `Hero` buttons. They set the card form. Marking Evo mid-match charges it from the plays so far.
+5. `Z` or Ctrl/Cmd+Z undoes the last play or form change. `Esc` clears the search.
+6. Top bar: `Undo`, `New match` (keeps the learned deck), `New opponent` (clears the deck and the match).
+7. Progress is saved in `localStorage` under `cr-cycle-tracker-v1`.
+
+## Files
+
+- `index.html`: page shell, header, footer, script tags.
+- `cards.js`: card data (`CARD_ROWS`, `CARDS`, `RARITIES`). 124 cards, 46 Evolutions, 18 Heroes, 9 Champions (December 2026).
+- `tracker.js`: pure game logic (`CycleTracker`). Also exports for Node tests.
+- `app.js`: DOM rendering and events.
+- `styles.css`: all styles.
+- `tracker.test.js`: Node tests for the engine and card data.
+- `icons/barbarian-king.png`: local icon because the CDN has no usable one.
+
+## Engine model (`tracker.js`)
+
+- `state`: `{ phase: "opening" | "main", hand: [4], queue: [4], evoCounts, playCounts, plays }`. `null` in `hand` or `queue` means an unknown slot.
+- `session`: `{ deck, state, history }`. `deck` holds 0-8 learned cards (`{ key, name, cost, rarity, type, form, evoCycles }`).
+- `history` holds `{ deck, state }` snapshots so undo restores learned cards and forms.
+- `playCard(session, { entry })` plays a card by picker entry (learns it if new; a 9th card is rejected). `playCard(session, { handIndex })` plays a known hand slot.
+- `playOpeningCard` fills the queue from the end; the 4th play switches to `main`. `playDeckCard` and `playHandCard` move the queue front into the hand slot and push the played card to the queue end.
+- Evolution: `evoCounts[key]` rises with each play and resets after the evolved play. `setCardForm` sets it to `playCounts[key] % (evoCycles + 1)` when the card becomes Evo.
+- `isValidState(state, deck)` checks saved data on load. Saved data from older versions (no `playCounts`) resets to a fresh opening with the same deck.
+
+## Commands
+
+```sh
+# run locally
+python3 -m http.server 5173 --bind 127.0.0.1
+# open http://127.0.0.1:5173/index.html
+
+# checks
+node --check app.js && node --check tracker.js && node --test tracker.test.js
+```
+
+## Notes and limits
+
+- Card images load from the RoyaleAPI CDN (`cdn.royaleapi.com`). If an image fails, the app falls back to the base card image and then to initials.
+- The footer note says: "Champions and Heroes cycle like any card. Evolutions reset after the evolved play. Card data: December 2026."
+- Evo/Hero buttons are 32px tall with a 44px tap area made by `.tag-btn::after`.
+- A saved match from before the learn-as-you-go version restarts at the opening step of the same deck.

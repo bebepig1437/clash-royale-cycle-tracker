@@ -1,4 +1,5 @@
 const CYCLE_SIZE = 4;
+const MAX_DECK = CYCLE_SIZE * 2;
 
 function createMatch(deck) {
   const evoCounts = {};
@@ -7,10 +8,10 @@ function createMatch(deck) {
   }
   return {
     phase: "opening",
-    openingPlays: [],
-    hand: [],
-    queue: [],
+    hand: Array(CYCLE_SIZE).fill(null),
+    queue: Array(CYCLE_SIZE).fill(null),
     evoCounts,
+    playCounts: {},
     plays: 0,
   };
 }
@@ -28,71 +29,104 @@ function chargeEvolution(evoCounts, card) {
   return { ...evoCounts, [card.key]: next };
 }
 
-function playOpeningCard(state, deck, key) {
-  if (state.phase !== "opening") throw new Error("Opening hand is already revealed");
-  if (state.openingPlays.includes(key)) throw new Error("That card is already in the queue");
-  const card = cardOf(deck, key);
-  const openingPlays = [...state.openingPlays, key];
-  const plays = state.plays + 1;
-  const evoCounts = chargeEvolution(state.evoCounts, card);
-  if (openingPlays.length < CYCLE_SIZE) {
-    return { ...state, openingPlays, plays, evoCounts };
-  }
-  const seen = new Set(openingPlays);
+function countPlay(state, card) {
   return {
-    phase: "main",
-    openingPlays,
-    hand: deck.filter((item) => !seen.has(item.key)).map((item) => item.key),
-    queue: openingPlays,
-    evoCounts,
-    plays,
+    evoCounts: chargeEvolution(state.evoCounts, card),
+    playCounts: { ...state.playCounts, [card.key]: (state.playCounts[card.key] || 0) + 1 },
   };
 }
 
-function playHandCard(state, deck, handIndex) {
-  if (state.phase !== "main") throw new Error("Reveal the opening hand first");
-  const key = state.hand[handIndex];
-  if (!key) throw new Error("No card in that hand slot");
+function playOpeningCard(state, deck, key) {
+  if (state.phase !== "opening") throw new Error("The opening hand is already done");
+  if (state.queue.includes(key)) throw new Error("That card is already in the queue");
   const card = cardOf(deck, key);
-  const hand = state.hand.filter((_, index) => index !== handIndex);
+  const queue = [...state.queue.slice(1), key];
+  return {
+    ...state,
+    phase: queue.includes(null) ? "opening" : "main",
+    queue,
+    ...countPlay(state, card),
+    plays: state.plays + 1,
+  };
+}
+
+function rotateHand(state, card, slot) {
+  if (slot < 0) throw new Error("That card is not in the hand");
+  const hand = state.hand.slice();
   const queue = [...state.queue];
-  hand.push(queue.shift());
-  queue.push(key);
+  hand[slot] = queue.shift();
+  queue.push(card.key);
   return {
     ...state,
     hand,
     queue,
-    evoCounts: chargeEvolution(state.evoCounts, card),
+    ...countPlay(state, card),
     plays: state.plays + 1,
   };
+}
+
+function playHandCard(state, deck, handIndex) {
+  if (state.phase !== "main") throw new Error("Finish the opening hand first");
+  const key = state.hand[handIndex];
+  if (!key) throw new Error("No card in that hand slot");
+  return rotateHand(state, cardOf(deck, key), handIndex);
+}
+
+function playDeckCard(state, deck, key) {
+  if (state.phase !== "main") throw new Error("Finish the opening hand first");
+  const card = cardOf(deck, key);
+  if (state.queue.includes(key)) throw new Error("That card is in the cycle queue");
+  const slot = state.hand.indexOf(key);
+  return rotateHand(state, card, slot >= 0 ? slot : state.hand.indexOf(null));
 }
 
 function isEvolutionReady(state, card) {
   return card.evoCycles > 0 && (state.evoCounts[card.key] || 0) >= card.evoCycles;
 }
 
-function queueView(state) {
-  if (state.phase === "main") return state.queue.slice();
-  const unknown = Array(CYCLE_SIZE - state.openingPlays.length).fill(null);
-  return [...unknown, ...state.openingPlays];
-}
-
-function createSession(deck) {
+function createSession(deck = []) {
   return { deck, state: createMatch(deck), history: [] };
 }
 
 function playCard(session, target) {
-  const state = target.slot === "hand"
-    ? playHandCard(session.state, session.deck, target.index)
-    : playOpeningCard(session.state, session.deck, target.key);
-  return { ...session, state, history: [...session.history, session.state] };
+  const { deck, state } = session;
+  const snapshot = { deck, state };
+  if (target.handIndex !== undefined) {
+    return { ...session, state: playHandCard(state, deck, target.handIndex), history: [...session.history, snapshot] };
+  }
+  const { entry } = target;
+  const known = deck.some((card) => card.key === entry.key);
+  if (!known && deck.length >= MAX_DECK) throw new Error("The tracked deck already has 8 cards");
+  const nextDeck = known ? deck : [...deck, entry];
+  const next = state.phase === "opening"
+    ? playOpeningCard(state, nextDeck, entry.key)
+    : playDeckCard(state, nextDeck, entry.key);
+  return { ...session, deck: nextDeck, state: next, history: [...session.history, snapshot] };
+}
+
+function setCardForm(session, entry) {
+  const { deck, state } = session;
+  const index = deck.findIndex((card) => card.key === entry.key);
+  if (index < 0) return session;
+  const nextDeck = [...deck.slice(0, index), entry, ...deck.slice(index + 1)];
+  const evoCounts = { ...state.evoCounts };
+  if (entry.form === "evo") evoCounts[entry.key] = (state.playCounts[entry.key] || 0) % (entry.evoCycles + 1);
+  else delete evoCounts[entry.key];
+  return {
+    ...session,
+    deck: nextDeck,
+    state: { ...state, evoCounts },
+    history: [...session.history, { deck, state }],
+  };
 }
 
 function undo(session) {
   if (!session.history.length) return session;
+  const previous = session.history[session.history.length - 1];
   return {
     ...session,
-    state: session.history[session.history.length - 1],
+    deck: previous.deck,
+    state: previous.state,
     history: session.history.slice(0, -1),
   };
 }
@@ -101,54 +135,53 @@ function resetMatch(session) {
   return { ...session, state: createMatch(session.deck), history: [] };
 }
 
-function deckStats(deck) {
-  if (!deck.length) return { average: 0 };
-  const costs = deck.map((card) => card.cost);
-  const total = costs.reduce((sum, cost) => sum + cost, 0);
-  return { average: total / costs.length };
+function averageCost(deck) {
+  if (!deck.length) return 0;
+  return deck.reduce((total, card) => total + card.cost, 0) / deck.length;
 }
 
 function isValidState(state, deck) {
   if (!state || typeof state !== "object") return false;
-  if (!Array.isArray(state.openingPlays) || !Array.isArray(state.hand) || !Array.isArray(state.queue)) return false;
-  if (!state.evoCounts || typeof state.evoCounts !== "object") return false;
-  if (!Number.isInteger(state.plays) || state.plays < 0) return false;
-  const keys = new Set(deck.map((card) => card.key));
-  const listed = [...state.openingPlays, ...state.hand, ...state.queue];
-  if (!listed.every((key) => keys.has(key))) return false;
+  const { phase, hand, queue, evoCounts, playCounts, plays } = state;
+  if (phase !== "opening" && phase !== "main") return false;
+  if (!Array.isArray(hand) || hand.length !== CYCLE_SIZE) return false;
+  if (!Array.isArray(queue) || queue.length !== CYCLE_SIZE) return false;
+  if (!evoCounts || typeof evoCounts !== "object") return false;
+  if (!playCounts || typeof playCounts !== "object") return false;
+  if (!Object.values(playCounts).every((count) => Number.isInteger(count) && count >= 0)) return false;
+  if (!Number.isInteger(plays) || plays < 0) return false;
   for (const card of deck) {
     if (card.evoCycles <= 0) continue;
-    const count = state.evoCounts[card.key];
+    const count = evoCounts[card.key];
     if (!Number.isInteger(count) || count < 0 || count > card.evoCycles) return false;
   }
-  if (state.phase === "opening") {
-    return state.openingPlays.length < CYCLE_SIZE
-      && new Set(state.openingPlays).size === state.openingPlays.length
-      && state.hand.length === 0
-      && state.queue.length === 0;
+  const keys = new Set(deck.map((card) => card.key));
+  if (phase === "opening") {
+    const opened = queue.filter((key) => key !== null);
+    return hand.every((key) => key === null)
+      && opened.every((key) => keys.has(key))
+      && new Set(opened).size === opened.length;
   }
-  if (state.phase === "main") {
-    const total = [...state.hand, ...state.queue];
-    if (state.openingPlays.length !== CYCLE_SIZE) return false;
-    if (state.hand.length !== CYCLE_SIZE || state.queue.length !== CYCLE_SIZE) return false;
-    if (new Set([...state.openingPlays, ...total]).size !== CYCLE_SIZE * 2) return false;
-    return new Set(total).size === CYCLE_SIZE * 2;
-  }
-  return false;
+  if (hand.some((key) => key !== null && !keys.has(key))) return false;
+  if (queue.some((key) => !keys.has(key))) return false;
+  const cards = [...hand.filter((key) => key !== null), ...queue];
+  return new Set(cards).size === cards.length;
 }
 
 const CycleTracker = {
   CYCLE_SIZE,
+  MAX_DECK,
   createMatch,
   playOpeningCard,
   playHandCard,
+  playDeckCard,
   isEvolutionReady,
-  queueView,
   createSession,
   playCard,
+  setCardForm,
   undo,
   resetMatch,
-  deckStats,
+  averageCost,
   isValidState,
 };
 

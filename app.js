@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "cr-cycle-tracker-v1";
+  const FORM_WINDOW_MS = 4000;
   const ICON_BASE = "https://cdn.royaleapi.com/static/img/cards-150/";
   const LOCAL_ICONS = { "barbarian-king": "icons/barbarian-king.png" };
   const FILTERS = [
@@ -11,7 +12,7 @@
     { value: "Hero", label: "Hero ★" },
   ];
 
-  const { CYCLE_SIZE, MAX_DECK, createSession, playCard, setCardForm, undo, resetMatch, isValidState, isEvolutionReady, averageCost } = CycleTracker;
+  const { CYCLE_SIZE, MAX_DECK, createSession, playCard, setCardForm, undo, isValidState, isEvolutionReady, averageCost } = CycleTracker;
 
   const CATALOG = new Map(CARDS.map((card) => [card.key, card]));
   const CATALOG_SORTED = [...CARDS].sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
@@ -26,6 +27,8 @@
   let toastTimer = 0;
   let lastTrackerState = null;
   let undoShown = null;
+  let formWindowKey = "";
+  let formWindowTimer = 0;
 
   function esc(value) {
     return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -90,6 +93,15 @@
   function focusSearch() {
     const input = document.getElementById("card-search");
     if (input instanceof HTMLInputElement) input.focus({ preventScroll: true });
+  }
+
+  function clearSearch() {
+    pickerQuery = "";
+    const input = document.getElementById("card-search");
+    if (input instanceof HTMLInputElement) {
+      input.value = "";
+      input.blur();
+    }
   }
 
   function resetPickerScroll() {
@@ -276,10 +288,6 @@
     if (activeAction === "toggle-evo" || activeAction === "toggle-hero") {
       const tag = viewEl.querySelector(`[data-action="${activeAction}"][data-key="${activeKey}"]`);
       if (tag instanceof HTMLElement) tag.focus({ preventScroll: true });
-    } else if (activeAction === "pick-card") {
-      const tile = viewEl.querySelector(`[data-action="pick-card"][data-key="${activeKey}"]`);
-      if (tile instanceof HTMLButtonElement && !tile.disabled) tile.focus({ preventScroll: true });
-      else focusSearch();
     }
   }
 
@@ -350,7 +358,6 @@
     if (canUndo === undoShown) return;
     undoShown = canUndo;
     topbarActionsEl.innerHTML = `<button type="button" class="btn ghost" data-action="undo"${canUndo ? "" : " disabled"}>Undo <kbd>Z</kbd></button>
-        <button type="button" class="btn ghost" data-action="new-match">New match</button>
         <button type="button" class="btn ghost gold" data-action="new-opponent">New opponent</button>`;
   }
 
@@ -361,7 +368,9 @@
 
   function playHand(index) {
     if (session.state.phase !== "main" || !session.state.hand[index]) return;
+    const key = session.state.hand[index];
     session = playCard(session, { handIndex: index });
+    armFormWindow(key);
     writeStorage();
     render();
   }
@@ -372,6 +381,7 @@
     const known = session.deck.find((entry) => entry.key === key);
     if (!known && session.deck.length >= MAX_DECK) return;
     session = playCard(session, { entry: known || makeDeckEntry(base, "base") });
+    armFormWindow(key);
     writeStorage();
     render();
   }
@@ -385,22 +395,46 @@
     render();
   }
 
-  function doUndo() {
-    if (!session.history.length) return;
-    session = undo(session);
-    writeStorage();
-    render();
+  function armFormWindow(key) {
+    formWindowKey = key;
+    window.clearTimeout(formWindowTimer);
+    formWindowTimer = window.setTimeout(() => {
+      formWindowKey = "";
+    }, FORM_WINDOW_MS);
   }
 
-  function doNewMatch() {
-    if (session.state.plays > 0 && !window.confirm("Start a new match? This clears the current tracking.")) return;
-    session = resetMatch(session);
+  function disarmFormWindow() {
+    window.clearTimeout(formWindowTimer);
+    formWindowKey = "";
+  }
+
+  function applyRecentForm(form) {
+    if (!formWindowKey) return;
+    const base = CATALOG.get(formWindowKey);
+    const entry = session.deck.find((item) => item.key === formWindowKey);
+    if (!base || !entry) return;
+    if (form === "evo" && !base.evoCycles) {
+      showToast(`${base.name} has no Evolution.`);
+      return;
+    }
+    if (form === "hero" && !base.hasHero) {
+      showToast(`${base.name} has no Hero form.`);
+      return;
+    }
+    toggleForm(formWindowKey, form);
+  }
+
+  function doUndo() {
+    if (!session.history.length) return;
+    disarmFormWindow();
+    session = undo(session);
     writeStorage();
     render();
   }
 
   function doNewOpponent() {
     if ((session.state.plays > 0 || session.deck.length > 0) && !window.confirm("Track a new opponent? This clears the current match and tracked cards.")) return;
+    disarmFormWindow();
     session = createSession([]);
     pickerQuery = "";
     lastTrackerState = null;
@@ -423,7 +457,7 @@
       showToast(allQueued ? "That card is already in the cycle queue." : "The tracked deck already has 8 cards.");
       return;
     }
-    pickerQuery = "";
+    clearSearch();
     playKey(pick.key);
   }
 
@@ -432,11 +466,13 @@
     if (!target) return;
     const action = target.dataset.action;
     if (action === "play-hand") playHand(Number(target.dataset.index));
-    else if (action === "pick-card") playKey(target.dataset.key);
+    else if (action === "pick-card") {
+      clearSearch();
+      playKey(target.dataset.key);
+    }
     else if (action === "toggle-evo") toggleForm(target.dataset.key, "evo");
     else if (action === "toggle-hero") toggleForm(target.dataset.key, "hero");
     else if (action === "undo") doUndo();
-    else if (action === "new-match") doNewMatch();
     else if (action === "new-opponent") doNewOpponent();
     else if (action === "set-filter") {
       pickerFilter = target.dataset.filter;
@@ -497,6 +533,16 @@
         event.preventDefault();
         playHand(Number(key) - 1);
       }
+      return;
+    }
+    if (key === "Enter" && target === document.body) {
+      event.preventDefault();
+      focusSearch();
+      return;
+    }
+    if (lower === "e" || lower === "h") {
+      event.preventDefault();
+      applyRecentForm(lower === "e" ? "evo" : "hero");
       return;
     }
     if (lower === "z") {

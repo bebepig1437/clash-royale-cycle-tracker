@@ -3,8 +3,7 @@
 
   const STORAGE_KEY = "cr-cycle-tracker-v1";
   const FORM_WINDOW_MS = 4000;
-  const ICON_BASE = "https://cdn.royaleapi.com/static/img/cards-150/";
-  const LOCAL_ICONS = { "barbarian-king": "icons/barbarian-king.png" };
+  const ICON_BASE = "icons/";
   const FILTERS = [
     { value: "All", label: "All" },
     ...RARITIES.map((rarity) => ({ value: rarity, label: rarity })),
@@ -146,7 +145,7 @@
       fallback = entry.key;
     }
     const fallbackAttr = fallback ? ` data-fallback="${ICON_BASE}${fallback}.png"` : "";
-    const src = LOCAL_ICONS[imgKey] || `${ICON_BASE}${imgKey}.png`;
+    const src = `${ICON_BASE}${imgKey}.png`;
     return `<span class="card-art"><span class="card-fallback" aria-hidden="true">${esc(initialsOf(entry.name))}</span><img class="card-img" src="${src}"${fallbackAttr} alt="" loading="lazy" draggable="false"><span class="cost" aria-hidden="true">${entry.cost}</span>${extra}</span><span class="card-name" title="${esc(entry.name)}">${esc(entry.name)}</span>`;
   }
 

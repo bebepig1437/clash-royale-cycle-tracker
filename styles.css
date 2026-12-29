@@ -1,3 +1,19 @@
+@font-face {
+  font-family: "Lilita One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/lilita-one.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  src: url("fonts/nunito.woff2") format("woff2");
+}
+
 :root {
   --panel-a: rgba(23, 41, 99, 0.92);
   --panel-b: rgba(10, 21, 56, 0.94);

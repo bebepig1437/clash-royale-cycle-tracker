@@ -12,14 +12,14 @@ A static web app that tracks an opponent's 8-card Clash Royale cycle while you p
 
 ## Recent commits
 
+- `1313ca7` docs(tracker): add offline download steps to the readme
+- `8eaa4a3` docs(tracker): list the latest commits in handoff
+- `cfdd8aa` docs(tracker): document local icons and fonts
+- `5f731fc` fix(tracker): sharpen the Barbarian King icon
+- `e4368f1` feat(tracker): load card icons and fonts from local files
+- `08a2fce` docs(tracker): list the latest commits in handoff
 - `37ceaea` docs(tracker): document the help panel and right-click Evo toggle
 - `6b93a2e` feat(tracker): add help panel and right-click Evo toggle
-- `17cee22` docs(tracker): list the latest commits in handoff
-- `9268687` docs(tracker): document E, H, and Enter shortcuts in handoff
-- `13da77c` refactor(tracker): remove the new match button
-- `0142ebf` feat(tracker): use E for Evo, H for Hero, and Enter for search
-- `77515a3` feat(tracker): clear search after a pick and cycle forms with E
-- `884646d` docs(tracker): add recent commits to handoff
 
 ## How to use it
 
@@ -41,7 +41,8 @@ The tracker starts empty and learns the opponent's deck as cards are played.
 - `app.js`: DOM rendering and events.
 - `styles.css`: all styles.
 - `tracker.test.js`: Node tests for the engine and card data.
-- `icons/barbarian-king.png`: local icon because the CDN has no usable one.
+- `icons/`: card images for offline use: base (`key.png`), Evo (`key-ev1.png`), and Hero (`key-hero.png`) forms. `barbarian-king.png` is a local image because the CDN has none usable; `archer-queen-ev1.png` has no CDN image and falls back to the base image.
+- `fonts/`: local `Lilita One` and `Nunito` font files.
 
 ## Engine model (`tracker.js`)
 
@@ -59,6 +60,7 @@ The tracker starts empty and learns the opponent's deck as cards are played.
 # run locally
 python3 -m http.server 5173 --bind 127.0.0.1
 # open http://127.0.0.1:5173/index.html
+# offline: open index.html directly from this folder
 
 # checks
 node --check app.js && node --check tracker.js && node --test tracker.test.js
@@ -66,7 +68,7 @@ node --check app.js && node --check tracker.js && node --test tracker.test.js
 
 ## Notes and limits
 
-- Card images load from the RoyaleAPI CDN (`cdn.royaleapi.com`). If an image fails, the app falls back to the base card image and then to initials.
+- Everything runs offline: card images and fonts are local files, with no CDN or web font requests. If an image fails, the app falls back to the base card image and then to initials.
 - The footer note says: "Champions and Heroes cycle like any card. Evolutions reset after the evolved play. Card data: December 2026."
 - Evo/Hero buttons are 32px tall with a 44px tap area made by `.tag-btn::after`.
 - A saved match from before the learn-as-you-go version restarts at the opening step of the same deck.

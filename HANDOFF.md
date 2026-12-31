@@ -6,7 +6,7 @@ Last updated: December 29, 2026
 
 A static web app that tracks an opponent's 8-card Clash Royale cycle while you play: their hand, the next card in the queue, Evolution charge, and Hero forms. There is no build step and no framework. Open `index.html` and it runs.
 
-- Live site: https://clash-royale-cycle-tracker.vercel.app
+- Live site: https://clashroyalecycletracker.vercel.app
 - Repo: https://github.com/bebepig1437/clash-royale-cycle-tracker
 - Vercel project `clash-royale-cycle-tracker` deploys `main` on every push.
 

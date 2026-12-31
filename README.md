@@ -2,7 +2,7 @@
 
 Track an opponent's 8-card Clash Royale cycle: hand, next card in the queue, Evolution charge, and Hero forms.
 
-Live site: https://clash-royale-cycle-tracker.vercel.app
+Live site: https://clashroyalecycletracker.vercel.app
 
 ## Use it offline
 
